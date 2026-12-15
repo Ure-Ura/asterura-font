@@ -1,66 +1,42 @@
 # Asterura · 星阵
 
-Asterura is a **12-segment hexagonal typeface**: 6 hexagon edges plus 6 spokes from the vertices to the center. Every glyph is a subset of those 12 segments.
+Asterura is a **12-segment hexagonal typeface**: six hexagon edges plus six spokes from the vertices to the center. Every glyph is a subset of those 12 segments, and one geometric rule runs through the whole character set.
 
-Designed by Mizura, 2026. Current release: **v1.0.1**.
+Designed by Mizura, 2026. Current release **v1.0.1**.
 
 [中文](README.md) | **English**
 
 ![Asterura specimen](docs/images/specimen.png)
 
-More specimens: [weights](docs/images/weight-compare.png) · [optical sizes](docs/images/optical-compare.png)
+More previews: [weights](docs/images/weight-compare.png) · [optical sizes](docs/images/optical-compare.png)
 
-## Features and coverage
+## What's included
 
-- A–Z, a–z, 0–9, U+0020 space, and 56 common punctuation/symbol marks
 - 5 weights: Light 300 / Regular 400 / Medium 500 / Bold 700 / Black 900
-- 3 optical sizes: Display / Text / Micro; each is a separate 400-weight family, chosen by use case
-- Built-in kerning that works in modern and legacy layout engines
-- WOFF2 + CSS web fonts
-- No accented characters
+- 3 optical sizes: Display / Text / Micro (each a separate 400-weight family)
+- A–Z, a–z, 0–9, space, and 56 punctuation and symbol marks
+- Global convex-hull kerning and case-aware word spacing
+- 8-face `Asterura.ttc`, individual TTFs, and WOFF2 + CSS web fonts
+- No accented characters or CJK
 
 ## Download and install
 
-Download from [GitHub Releases](https://github.com/Ure-Ura/asterura-font/releases); the release page provides a complete zip, `Asterura.ttc`, and the 8 individual TTFs. If you only want to try one weight, download that TTF directly.
+Download from [GitHub Releases](https://github.com/Ure-Ura/asterura-font/releases):
 
-```text
-Asterura-v1.0.1/
-  Asterura.ttc     all-in-one installer
-  fonts/           5 weights
-  fonts/optical/   3 optical sizes
-  web/             WOFF2 + CSS + demo
-  docs/            README, data format, font spec, changelog
-  OFL.txt / LICENSE
-```
+- `Asterura-v1.0.1.zip`: complete release package (fonts, TTC, web, docs, licenses)
+- `Asterura.ttc`: all-in-one 8-face installer
+- 8 individual TTFs: 5 weights + 3 optical sizes
 
-For a one-step install, double-click `Asterura.ttc` in the release root; Windows installs all 5 weights and 3 optical sizes together. The TTC is just a container, not a variable font. TTC files cannot be read directly by some apps, including Adobe Creative Cloud / Acrobat; use the individual TTFs in `fonts/` for those.
+Double-click `Asterura.ttc` to install all 8 faces at once. On Windows, Light / Medium / Black appear as `Asterura Light` / `Asterura Medium` / `Asterura Black`, while Regular and Bold remain under `Asterura`. Some apps (including Adobe Creative Cloud / Acrobat) cannot read TTC files directly; install the individual TTFs in `fonts/` instead. On macOS, install with Font Book; on Linux, copy the files to `~/.local/share/fonts` and run `fc-cache -f`.
 
-If you only want the 5 main weights, install those TTFs instead. `fonts/asterura.ttf` is Regular; the 3 files in `fonts/optical/` are optical sizes, not extra weights.
+The `web/` directory in the release package contains the WOFF2 fonts, `asterura.css`, and the `index.html` demo.
 
-On Windows, Light / Medium / Black appear as `Asterura Light` / `Asterura Medium` / `Asterura Black`, while Regular and Bold remain under `Asterura`; this is expected. On macOS, double-click a TTF to install it with Font Book. On Linux, copy the files to `~/.local/share/fonts` and run `fc-cache -f`.
+## Documentation
 
-## Web
-
-Copy the whole `web/` directory to your site and keep `asterura.css` next to `fonts/`:
-
-```html
-<link rel="stylesheet" href="web/asterura.css">
-<h1 class="asterura-display">Asterura</h1>
-<p class="asterura-text">The quick brown fox jumps over the lazy dog.</p>
-```
-
-Adjust the path to where you put the directory. `.asterura-display`, `.asterura-text`, and `.asterura-micro` already set `font-kerning: normal`; you can also open `web/index.html` directly to see the demo.
-
-## Construction and design limits
-
-Each Asterura glyph is a subset of 12 segments: 6 edges plus 6 spokes. The geometry has real limits worth knowing before use:
-
-- Only horizontal, +60°, and −60° directions; no vertical strokes or curves. Glyphs such as `T`, `K`, and `1` can only be approximated.
-- Uppercase and lowercase are distinguished by segment combination, not size. Pairs such as `C/c`, `O/o`, `X/x`, and `S/s` are inherently less distinct.
-- Marks use fixed widths and keep clear space from adjacent letters.
-- Word spacing depends on the first letter of the following word: 0.52 em for uppercase, 0.46 em for lowercase.
-
-See [`docs/data-format.md`](docs/data-format.md) for the complete data format, coordinates, and editing workflow, and [`docs/font-spec.md`](docs/font-spec.md) for metrics, OpenType tables, and variant parameters (both in Chinese).
+- [Data format](docs/data-format.md): segment numbering, CSV fields, coordinates, and editing workflow (Chinese)
+- [Font spec](docs/font-spec.md): metrics, OpenType tables, variant parameters, and known limits (Chinese)
+- [Build and release](docs/build-and-release.md): building from source, previews, and release process (Chinese)
+- [Changelog](CHANGELOG.md)
 
 ## Build from source
 
@@ -70,14 +46,11 @@ python -I -X utf8 tools/build_release.py --screenshots
 python -I -X utf8 tools/check_release.py
 ```
 
-`build_release.py` produces the 8 TTFs, WOFF2 files, web assets, docs, and `dist/Asterura-v1.0.1.zip`; `--screenshots` also re-renders the preview images in `docs/images/` (requires local Edge/Chrome). Source and build scripts live in this repository; the release zip does not include source. Edit the CSV sources rather than the TTFs; see [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`docs/build-and-release.md`](docs/build-and-release.md).
+Edit the CSV sources rather than the TTFs; see [CONTRIBUTING.md](CONTRIBUTING.md) for contribution conventions.
 
 ## License
 
-- Font outlines and design data: **SIL Open Font License 1.1**, with Reserved Font Name **Asterura**. See [`OFL.txt`](OFL.txt).
-- Build scripts and code: **MIT**. See [`LICENSE`](LICENSE).
-- Modified versions distributed publicly must follow the OFL Reserved Font Name rule and be renamed.
+- Font outlines and design data: **SIL Open Font License 1.1**, Reserved Font Name **Asterura**. See [OFL.txt](OFL.txt).
+- Build scripts and code: **MIT**. See [LICENSE](LICENSE).
 
-## Contributing
-
-Open an [Issue](https://github.com/Ure-Ura/asterura-font/issues) for bugs, glyph suggestions, or build problems. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before submitting code; release history is in [`CHANGELOG.md`](CHANGELOG.md).
+Modified versions distributed publicly must follow the OFL Reserved Font Name rule and be renamed.
