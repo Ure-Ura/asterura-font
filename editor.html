@@ -1,0 +1,1368 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>星阵字体 · 字形编辑台</title>
+<style>
+  :root {
+    --ink: #1b1916;
+    --muted: #857c6f;
+    --faint: #aaa093;
+    --paper: #f5f2ea;
+    --card: #fffdf8;
+    --line: #e6e0d3;
+    --line2: #d7cfbe;
+    --accent: #bf4626;
+    --accent-soft: #f7e7e0;
+    --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font: 14px/1.5 ui-sans-serif, -apple-system, "Segoe UI", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  header {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(245, 242, 234, .9);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .wrap { max-width: 1360px; margin: 0 auto; padding: 14px 24px; }
+  .top { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  h1 {
+    margin: 0; font-size: 15px; font-weight: 650; letter-spacing: .06em;
+    display: flex; align-items: baseline; gap: 8px; white-space: nowrap;
+  }
+  h1 em { font-style: normal; font-weight: 400; font-size: 12px; color: var(--muted); letter-spacing: .02em; }
+  .stats { display: flex; gap: 12px; font-size: 12px; color: var(--muted); font-family: var(--mono); flex-wrap: wrap; }
+  .stats b { font-weight: 600; color: var(--ink); }
+  .stats .warn { color: var(--accent); font-weight: 600; }
+  .actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    height: 30px; padding: 0 11px; border: 1px solid var(--line2); border-radius: 7px;
+    background: var(--card); font-size: 12.5px; white-space: nowrap; transition: .15s;
+  }
+  .btn:hover { border-color: var(--ink); transform: translateY(-1px); }
+  .btn.primary { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .btn.primary:hover { background: #000; }
+  .sub {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+    font-size: 11.5px; color: var(--faint); padding-top: 2px;
+  }
+  .filebar { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .filebar .btn { height: 26px; padding: 0 9px; font-size: 11px; }
+  .folder-name {
+    font-family: var(--mono); font-size: 11px; color: var(--muted);
+    max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .vb { width: 1px; height: 14px; background: var(--line2); }
+  .filebar select {
+    height: 26px; max-width: 220px; border: 1px solid var(--line2); border-radius: 6px;
+    background: var(--card); color: var(--ink); font: 11px var(--mono); padding: 0 4px;
+  }
+  .filebar select:disabled { color: var(--faint); }
+  .current-file {
+    font-family: var(--mono); font-size: 11px; color: var(--faint);
+    max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  #status { color: var(--accent); opacity: 0; transition: opacity .25s; }
+  #status.show { opacity: 1; }
+  main {
+    display: grid; grid-template-columns: minmax(0, 1fr) 336px; gap: 26px;
+    max-width: 1360px; margin: 0 auto; padding: 22px 24px 90px;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 7px; }
+  .cell {
+    position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px;
+    padding: 7px 4px 5px; border: 1px solid transparent; border-radius: 10px;
+    background: transparent; transition: .12s;
+  }
+  .cell:hover { background: var(--card); border-color: var(--line); }
+  .cell.sel { background: var(--card); border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .cell .thumb { width: 100%; aspect-ratio: 1; display: grid; place-items: center; }
+  .cell svg { width: 100%; height: 100%; display: block; pointer-events: none; }
+  .cell .lbl { font-family: var(--mono); font-size: 12px; color: var(--muted); line-height: 1; }
+  .cell.sel .lbl { color: var(--accent); }
+  .cell .dot {
+    position: absolute; top: 5px; right: 6px; width: 5px; height: 5px;
+    border-radius: 50%; background: var(--accent); opacity: 0; transition: opacity .15s;
+  }
+  .cell.mod .dot { opacity: 1; }
+  aside {
+    position: sticky; top: 104px; align-self: start;
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 16px; box-shadow: 0 1px 0 rgba(0, 0, 0, .02);
+  }
+  .edhead { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 4px; }
+  .glyphname { font-size: 26px; font-weight: 650; line-height: 1.05; font-family: var(--mono); }
+  .glyphmeta { font-size: 11.5px; color: var(--muted); font-family: var(--mono); margin-top: 3px; }
+  .navbtns { display: flex; gap: 6px; }
+  .navbtns .btn { width: 30px; padding: 0; font-family: var(--mono); }
+  .idline {
+    font-family: var(--mono); font-size: 11px; color: var(--faint);
+    letter-spacing: .02em; margin: 6px 0 10px; min-height: 16px;
+  }
+  .canvas { border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 4px; }
+  .canvas svg { display: block; width: 100%; height: auto; aspect-ratio: 1; overflow: visible; }
+  #edSvg .hit { stroke: transparent; stroke-width: 12; stroke-linecap: round; cursor: pointer; pointer-events: stroke; }
+  #edSvg .vis { stroke: var(--ink); stroke-width: 2.3; stroke-linecap: round; pointer-events: none; transition: stroke .1s; }
+  #edSvg .seg.off .vis { stroke: #d9d2c3; stroke-width: 1.15; stroke-dasharray: 2.4 3.4; }
+  #edSvg .seg:hover .vis { stroke: var(--accent); }
+  #edSvg .num {
+    font-family: var(--mono); font-size: 5.4px; fill: #b5ab9b;
+    text-anchor: middle; dominant-baseline: middle; pointer-events: none;
+  }
+  #edSvg .seg.on .num { fill: #8f8576; }
+  #edSvg .seg:hover .num { fill: var(--accent); }
+  #origLayer line { stroke: var(--accent); stroke-width: 1.3; stroke-dasharray: 1.5 2.6; opacity: .5; stroke-linecap: round; }
+  .toggle {
+    display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted);
+    margin: 10px 0 8px; cursor: pointer; user-select: none;
+  }
+  .toggle input { accent-color: var(--accent); margin: 0; }
+  .chips { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+  .chip {
+    height: 27px; border: 1px solid var(--line); border-radius: 6px;
+    font-family: var(--mono); font-size: 11px; color: var(--muted); background: #fff; transition: .12s;
+  }
+  .chip:hover { border-color: var(--ink); color: var(--ink); }
+  .chip.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .chip.on:hover { background: #000; }
+  .sizes {
+    display: flex; align-items: flex-end; gap: 15px; margin-top: 14px;
+    padding-top: 12px; border-top: 1px dashed var(--line2);
+  }
+  .sizeitem { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .sizeitem svg { display: block; }
+  .sizeitem span { font-family: var(--mono); font-size: 9.5px; color: var(--faint); }
+  .hint { font-size: 11px; color: var(--faint); margin-top: 10px; line-height: 1.65; }
+  .hint code { font-family: var(--mono); color: var(--muted); }
+  .specimen-band { max-width: 1360px; margin: 0 auto 26px; padding: 0 24px; }
+  .specimen-card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 18px 16px; box-shadow: 0 1px 0 rgba(0, 0, 0, .02);
+  }
+  .specimen-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 4px; }
+  .specimen-head h2 { margin: 0; font-size: 13px; font-weight: 650; letter-spacing: .08em; }
+  .specimen-controls { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .spec-toggle { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); cursor: pointer; user-select: none; }
+  .spec-toggle input { accent-color: var(--accent); margin: 0; }
+  .specsize { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .specsize input[type=range] { width: 120px; accent-color: var(--accent); }
+  .four-lines { margin: 2px 0 8px; }
+  .fline-wrap { overflow-x: auto; padding-bottom: 4px; }
+  .fline {
+    position: relative; width: max-content; min-width: 100%;
+    height: calc(var(--spec-size) * 1.5); padding: 0 4px;
+    background-image: repeating-linear-gradient(to bottom,
+      #e2dbcc 0, #e2dbcc 1px, transparent 1px, transparent calc(var(--spec-size) * .5));
+  }
+  .fline::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: #e2dbcc; }
+  .fcontent { position: relative; height: 100%; }
+  .fcontent svg { position: absolute; display: block; }
+  .fcell { position: relative; height: 100%; flex: 0 0 auto; }
+  .fcell svg { position: absolute; display: block; }
+  .fspace { flex: 0 0 auto; height: 100%; }
+  .fpunct {
+    position: absolute; bottom: calc(var(--spec-size) * .5);
+    font-family: ui-sans-serif, -apple-system, "Segoe UI", "Noto Sans SC", sans-serif;
+    font-size: calc(var(--spec-size) * .55); line-height: 1; color: var(--muted);
+  }
+  .spec-label { font-family: var(--mono); font-size: 10.5px; color: var(--faint); letter-spacing: .08em; margin: 12px 0 5px; }
+  .spec-label:first-child { margin-top: 2px; }
+  .specimen-line {
+    display: flex; flex-wrap: wrap; align-items: flex-end; row-gap: 4px;
+    padding: 12px 0; border-bottom: 1px dashed var(--line);
+  }
+  .specimen-line:last-child { border-bottom: 0; }
+  .specimen-tag {
+    flex: 0 0 100%; font-family: var(--mono); font-size: 10.5px;
+    color: var(--faint); letter-spacing: .08em; margin-bottom: 6px;
+  }
+  .specrow-wrap { flex: 0 0 100%; overflow-x: auto; padding-bottom: 2px; }
+  .specrow { position: relative; }
+  .specrow svg { position: absolute; display: block; }
+  .gl { display: inline-block; position: relative; line-height: 0; vertical-align: bottom; }
+  .gl svg { position: absolute; top: 0; display: block; }
+  .space { display: inline-block; width: calc(var(--spec-size) * .36); }
+  .punct {
+    position: absolute; bottom: 0;
+    font-family: ui-sans-serif, -apple-system, "Segoe UI", "Noto Sans SC", sans-serif;
+    font-size: calc(var(--spec-size) * .66); line-height: 1; color: var(--muted);
+    padding-bottom: calc(var(--spec-size) * .0365);
+  }
+  .specimen-note { margin: 10px 0 0; font-size: 11px; color: var(--faint); }
+  .punct-note { font-family: var(--mono); font-size: 10.5px; color: var(--faint); }
+  .punct-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; margin-top: 12px; }
+  .punct-cell {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    background: #fff; border: 1px solid var(--line); border-radius: 10px;
+    padding: 8px 6px 7px; min-width: 0;
+  }
+  .pthumb { height: 46px; display: flex; align-items: center; justify-content: center; width: 100%; }
+  .pthumb svg { display: block; max-width: 100%; max-height: 46px; }
+  .pchar { font-family: var(--mono); font-size: 13px; font-weight: 650; line-height: 1; }
+  .pparts {
+    font-family: var(--mono); font-size: 8px; line-height: 1.25; color: var(--faint);
+    text-align: center; word-break: break-all; min-height: 20px;
+  }
+  footer { max-width: 1360px; margin: 0 auto; padding: 0 24px 40px; font-size: 11px; color: var(--faint); line-height: 1.8; }
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; gap: 18px; padding-top: 16px; }
+    aside { position: static; order: -1; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); }
+    .wrap { padding: 12px 16px; }
+    main { padding-left: 16px; padding-right: 16px; }
+    .specimen-band { padding-left: 16px; padding-right: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap top">
+    <h1>星阵字体 <em>字形编辑台 · master</em></h1>
+    <div class="stats" id="stats"></div>
+    <div class="actions">
+      <button class="btn" id="importBtn">导入 CSV</button>
+      <input type="file" id="fileInput" accept=".csv,text/csv" hidden>
+      <button class="btn primary" id="exportBtn">导出 CSV</button>
+      <button class="btn" id="copyBtn">复制</button>
+      <button class="btn" id="resetBtn">恢复内嵌数据</button>
+    </div>
+  </div>
+  <div class="wrap sub">
+    <div class="filebar">
+      <button class="btn" id="folderBtn" type="button">选择文件夹</button>
+      <span class="folder-name" id="folderName">未连接</span>
+      <span class="vb"></span>
+      <select id="csvSelect" disabled><option>—</option></select>
+      <button class="btn" id="loadCsvBtn" type="button" disabled>载入</button>
+      <span class="current-file" id="currentFile"></span>
+    </div>
+    <span id="status"></span>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <aside>
+    <div class="edhead">
+      <div>
+        <div class="glyphname" id="edName">A</div>
+        <div class="glyphmeta" id="edMeta">大写 · 6 段</div>
+      </div>
+      <div class="navbtns">
+        <button class="btn" id="prevBtn" title="上一个（←）">←</button>
+        <button class="btn" id="nextBtn" title="下一个（→）">→</button>
+      </div>
+    </div>
+    <div class="idline" id="edIds"></div>
+    <div class="canvas">
+      <svg id="edSvg" viewBox="0 0 120 120" role="img" aria-label="字形编辑画布"></svg>
+    </div>
+    <label class="toggle"><input type="checkbox" id="origToggle"> 显示原版虚线</label>
+    <div class="chips" id="chips"></div>
+    <div class="sizes" id="sizes"></div>
+    <div class="hint">
+      <code>1–6</code> 是六条外沿边，<code>7–12</code> 是从顶点到圆心的辐条。<br>
+      点线段或下面的按钮切换；<code>←</code> <code>→</code> 切换字形，改动自动存在浏览器。
+    </div>
+  </aside>
+</main>
+
+<section class="specimen-band">
+  <div class="specimen-card">
+    <div class="specimen-head">
+      <h2>连读样张</h2>
+      <div class="specimen-controls">
+        <label class="spec-toggle"><input type="checkbox" id="gridToggle" checked> 四线三格</label>
+        <label class="specsize">字号
+          <input id="specSize" type="range" min="24" max="56" value="26">
+          <span id="specSizeVal">26</span>px
+        </label>
+        <label class="specsize">字距 d
+          <input id="trackInput" type="range" min="0" max="0.8" step="0.01" value="0.36">
+          <span id="trackVal">0.36</span>× 半格
+        </label>
+      </div>
+    </div>
+    <div id="specimenLines"></div>
+    <p class="specimen-note">四线三格：顶线 / 上中线 / 基线 / 底线；字形不缩放；每个字的最低点贴基线（m、n 等自然落到第二格），下降部 g j p q y 再整体下移一格。字距用包里的算法：取字形所用顶点的受限凸包（边只允许 0°/60°/120°，允许竖边），相邻两字的凸包最近距离 = d × 半格；滑杆调 d，默认 0.36。词距按后一个词的首字母分档：大写 0.52× 字号，小写 0.46× 字号；标点用 punct.csv 的固定推进，并在左右保留矩形间隔，不与相邻字母的矩形重叠。</p>
+  </div>
+</section>
+
+<section class="specimen-band punct-band">
+  <div class="specimen-card">
+    <div class="specimen-head">
+      <h2>标点</h2>
+      <span class="punct-note">18 个 · 来自 punct.csv · 每条线段三等分，写作「边号.段号」</span>
+    </div>
+    <div class="punct-grid" id="punctGrid"></div>
+  </div>
+</section>
+
+<footer>
+  几何约定与外沿样张一致：V0 在左上，Vk 的角度为 120° − 60°k；导出 CSV 的列与 <code>hex-font.csv</code> 相同。<br>
+  页面内嵌快照 = <code>hex-font.csv</code>（12-11 master）；标点按 <code>punct.csv</code> 内嵌预览，字母仍导出为 <code>hex-font.csv</code>。连接数据文件夹后仍以文件夹里的最新 CSV 为准。要看内嵌版请点「恢复内嵌数据」。导出会直接写回该文件夹。
+</footer>
+
+<script>
+const DATA = [["A", "upper", [1, 2, 3, 5, 6, 9]], ["B", "upper", [1, 2, 3, 4, 5, 6, 7, 9, 11]], ["C", "upper", [1, 4, 5, 6]], ["D", "upper", [1, 2, 3, 4, 7, 11, 12]], ["E", "upper", [1, 4, 5, 6, 12]], ["F", "upper", [1, 4, 7, 9, 10]], ["G", "upper", [1, 3, 4, 5, 6, 9]], ["H", "upper", [2, 3, 5, 6, 12]], ["I", "upper", [1, 4, 7, 8]], ["J", "upper", [2, 3, 4, 8]], ["K", "upper", [5, 7, 8, 10]], ["L", "upper", [4, 5, 6]], ["M", "upper", [2, 3, 5, 6, 7, 8]], ["N", "upper", [2, 3, 5, 6, 7, 10]], ["O", "upper", [1, 2, 3, 4, 5, 6]], ["P", "upper", [1, 2, 8, 9, 11]], ["Q", "upper", [1, 2, 3, 4, 5, 6, 10]], ["R", "upper", [1, 5, 6, 8, 10, 12]], ["S", "upper", [1, 2, 4, 5, 7, 10]], ["T", "upper", [1, 2, 11]], ["U", "upper", [3, 4, 5, 6]], ["V", "upper", [2, 3, 4, 5]], ["W", "upper", [2, 3, 5, 6, 10, 11]], ["X", "upper", [3, 6, 7, 8, 10, 11]], ["Y", "upper", [4, 7, 8, 11]], ["Z", "upper", [1, 4, 8, 11]], ["a", "lower", [4, 10, 11]], ["b", "lower", [3, 4, 8, 9, 11]], ["c", "lower", [4, 9, 11]], ["d", "lower", [5, 8, 11, 12]], ["e", "lower", [3, 9, 10, 11]], ["f", "lower", [2, 8, 10, 11]], ["g", "lower", [2, 3, 8, 9]], ["h", "lower", [3, 8, 9, 11]], ["i", "lower", [11]], ["j", "lower", [5, 8, 11]], ["k", "lower", [8, 9, 10, 11]], ["l", "lower", [4, 8, 11]], ["m", "lower", [1, 2, 6, 7]], ["n", "lower", [3, 10, 11]], ["o", "lower", [3, 4, 9, 11]], ["p", "lower", [2, 8, 9, 11]], ["q", "lower", [1, 7, 8, 11]], ["r", "lower", [9, 11]], ["s", "lower", [4, 9, 10]], ["t", "lower", [11, 12]], ["u", "lower", [3, 4, 11]], ["v", "lower", [4, 11]], ["w", "lower", [3, 4, 5, 10]], ["x", "lower", [3, 9, 10]], ["y", "lower", [7, 8, 11]], ["z", "lower", [4, 11, 12]], ["0", "digit", [1, 2, 3, 4, 5, 6, 8, 11]], ["1", "digit", [1, 4, 5, 8, 11]], ["2", "digit", [1, 4, 5, 8, 12]], ["3", "digit", [1, 4, 5, 8, 10]], ["4", "digit", [6, 8, 11, 12]], ["5", "digit", [1, 4, 5, 7, 10]], ["6", "digit", [1, 4, 5, 6, 10, 12]], ["7", "digit", [1, 8, 11]], ["8", "digit", [1, 2, 4, 5, 7, 9, 10, 12]], ["9", "digit", [1, 2, 3, 4, 7, 9]]];
+
+const KEY = "xingzhen.hexfont.editor.master-1211";
+const CAT = { upper: "大写", lower: "小写", digit: "数字" };
+const SIZE_STEPS = [12, 16, 22, 32];
+const SPEC_LINES = [
+  { label: "全字母句 · 大写", text: "THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG" },
+  { label: "全字母句 · 小写", text: "the quick brown fox jumps over the lazy dog" },
+  { label: "数字混排", text: "On 7 May 2026, 3 cats and 8 dogs ate 45 fish, 90 bones and 12 mice." }
+];
+let specSize = 26;
+let trackGap = 0.36; // d 以“半格”为单位，数值沿用包里的字距设定
+const DESCENDERS = new Set("gjpqy".split(""));
+
+// punct.csv：18 个标点。parts 用「边号.段号」表示，advance 为固定推进，
+// 每条线段从起点到终点三等分，段号为 0/1/2。
+const PUNCT_DATA = [["#", "7.2 8.1 9.2 10.2 11.1 12.2"], ["$", "1.0 4.0 7.0 8.0 8.1 8.2 9.1 10.0 11.0 11.1 11.2 12.1"], ["%", "1.0 3.2 4.0 6.2 8.0 8.1 8.2 11.0 11.1 11.2"], ["&", "1.0 1.2 3.0 3.2 4.0 4.2 7.0 7.1 7.2 8.0 8.1 8.2 9.0 10.0 10.1 10.2 11.0 11.1 11.2"], ["<", "8.1 8.2 9.1 9.2"], ["=", "4.1 4.2 9.2 12.2"], [">", "7.1 7.2 12.1 12.2"], ["@", "1.0 1.1 2.0 2.1 3.0 3.1 3.2 4.0 4.1 5.0 5.1 6.0 6.1 7.1 8.1 9.1 10.0 10.1 11.1 12.1"], ["[", "1.0 4.2 5.0 5.1 6.1 6.2"], ["]", "1.2 2.0 2.1 3.1 3.2 4.0"], ["^", "6.1 6.2 7.0 7.1"], ["`", "1.2 2.0"], ["{", "1.0 4.2 5.0 5.1 6.1 6.2 12.0 12.1"], ["|", "7.0 7.1 8.2 10.0 10.1 11.2"], ["}", "1.2 2.0 2.1 3.1 3.2 4.0 9.0 9.1"], ["~", "7.2 8.2"], ["€", "1.0 1.1 1.2 2.0 3.2 4.0 4.1 4.2 5.0 5.1 6.1 6.2 9.2 12.0 12.2"], ["£", "1.0 1.1 4.0 4.1 4.2 7.0 7.1 7.2 9.2 10.0 11.0 11.1 11.2 12.2"], ["¥", "4.1 7.0 7.2 8.0 8.2 9.2 10.2 11.2 12.2"], ["¢", "1.0 1.1 1.2 2.0 3.2 4.0 4.1 4.2 5.0 5.1 6.1 6.2 8.0 8.2 11.0 11.2 12.0"], ["©", "1.0 1.1 1.2 2.0 2.1 2.2 3.0 3.1 3.2 4.0 4.1 4.2 5.0 5.1 5.2 6.0 6.1 6.2 8.1 8.2 10.1 10.2 12.2"], ["®", "1.0 1.1 1.2 2.1 3.0 3.1 3.2 4.0 4.1 4.2 5.0 5.1 5.2 6.0 6.1 6.2 8.1 9.1 10.1 11.1 11.2"], ["™", "1.0 3.0 6.2 7.0 7.1 9.0 9.1 9.2 10.2"], ["°", "4.1 10.1 11.1"], ["±", "4.1 4.2 8.2 9.2 11.2 12.2"], ["×", "8.1 8.2 9.1 9.2 11.1 11.2 12.1 12.2"], ["÷", "8.1 9.1 9.2 11.1 12.1 12.2"], ["•", "11.2 12.2"], ["§", "1.0 1.1 4.0 4.1 7.0 7.1 8.1 9.2 10.0 10.1 11.1 12.2"], ["¶", "1.1 1.2 7.1 7.2 8.0 8.1 8.2 9.2 10.2 11.0 11.1 11.2"], ["≤", "4.0 4.1 8.1 8.2 9.1 9.2"], ["≥", "4.1 4.2 7.1 7.2 12.1 12.2"], ["≠", "7.1 8.1 9.2 10.1 11.1 12.2"], ["∞", "3.1 3.2 6.0 6.1 7.0 7.1 9.0 9.1 10.1 10.2 12.1"], ["←", "5.2 6.0 12.0 12.1 12.2"], ["→", "2.2 3.0 9.0 9.1 9.2"], ["↑", "1.0 6.2 7.0 7.1 7.2"], ["↓", "3.2 4.0 10.0 10.1 10.2"], [".", "11.0"], [",", "11.0 5.0"], [":", "11.0 11.2"], [";", "11.0 11.2 5.0"], ["-", "12.2 9.2"], ["!", "11.0 11.2 8.2"], ["?", "11.0 11.2 7.2"], ["'", "8.0"], ["\"", "8.0 8.2"], ["(", "5.1 5.2 6.0 6.1"], [")", "2.1 2.2 3.0 3.1"], ["/", "11.1 11.2 8.1 8.2"], ["*", "10.2 11.2 12.2 7.2 8.2 9.2"], ["+", "7.2 9.2 10.2 12.2"], ["\\", "10.1 10.2 7.1 7.2"], ["…", "4.0 4.2"], ["·", "11.2"], ["_", "4.0 4.1 4.2"]];
+const PUNCT_BY_CHAR = new Map(PUNCT_DATA.map(([ch, parts]) => [ch, parts]));
+// 字体里的固定推进值（unitsPerEm 1000；字形实际高 747 units）
+const PUNCT_ADV = {"#": 600, "$": 600, "%": 608, "&": 710, "<": 347, "=": 374, ">": 347, "@": 875, "[": 324, "]": 324, "^": 342, "`": 258, "{": 374, "|": 475, "}": 374, "~": 347, "€": 724, "£": 600, "¥": 600, "¢": 724, "©": 887, "®": 881, "™": 759, "°": 342, "±": 374, "×": 574, "÷": 574, "•": 280, "§": 510, "¶": 492, "≤": 374, "≥": 374, "≠": 347, "∞": 858, "←": 475, "→": 475, "↑": 347, "↓": 347, ".": 147, ",": 213, ":": 280, ";": 347, "-": 347, "!": 347, "?": 281, "'": 147, "\"": 280, "(": 214, ")": 214, "/": 347, "*": 347, "+": 347, "\\": 347, "…": 480, "·": 147, "_": 480};
+
+/* ---------- geometry ---------- */
+const CX = 60, CY = 60, RAD = 40;
+const V = Array.from({ length: 6 }, (_, k) => {
+  const a = (120 - 60 * k) * Math.PI / 180;
+  return [CX + RAD * Math.cos(a), CY - RAD * Math.sin(a)];
+});
+const CENTER = [CX, CY];
+
+function segEnds(id) {
+  return id <= 6 ? [V[id - 1], V[id % 6]] : [V[id - 7], CENTER];
+}
+
+const SEGS = [];
+for (let id = 1; id <= 12; id++) {
+  const [a, b] = segEnds(id);
+  const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  let lp;
+  if (id <= 6) {
+    const dx = mid[0] - CX, dy = mid[1] - CY, len = Math.hypot(dx, dy) || 1;
+    lp = [mid[0] + dx / len * 10, mid[1] + dy / len * 10];
+  } else {
+    const k = id - 7;
+    const ang = (120 - 60 * k + 16) * Math.PI / 180;
+    lp = [CX + 26 * Math.cos(ang), CY - 26 * Math.sin(ang)];
+  }
+  SEGS.push({ id, a, b, mid, lp });
+}
+
+const f2 = n => (Math.round(n * 100) / 100).toString();
+
+function lineMarkup(id, extra = "") {
+  const s = SEGS[id - 1];
+  return `<line x1="${f2(s.a[0])}" y1="${f2(s.a[1])}" x2="${f2(s.b[0])}" y2="${f2(s.b[1])}"${extra}/>`;
+}
+
+function linesMarkup(ids, extra = "") {
+  return ids.map(id => lineMarkup(id, extra)).join("");
+}
+
+/* ---------- state ---------- */
+const initial = DATA.map(([char, cat, ids]) => ({
+  char, cat, ids: ids.slice().sort((a, b) => a - b)
+}));
+let origIds = new Map(initial.map(g => [g.char, g.ids.slice()]));
+let stateUpdatedAt = 0;
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    const arr = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.state) ? parsed.state : null);
+    if (!Array.isArray(arr)) return null;
+    if (parsed && !Array.isArray(parsed) && Number.isFinite(parsed.updatedAt)) {
+      stateUpdatedAt = parsed.updatedAt;
+    }
+    const m = new Map(arr.map(x => [x.char, (x.ids || [])
+      .filter(i => Number.isInteger(i) && i >= 1 && i <= 12)
+      .sort((a, b) => a - b)]));
+    if (!initial.every(g => m.has(g.char))) return null;
+    return initial.map(g => ({
+      char: g.char, cat: g.cat,
+      ids: [...new Set(m.get(g.char))].sort((a, b) => a - b)
+    }));
+  } catch (e) {
+    return null;
+  }
+}
+
+let state = loadState() || initial.map(g => ({ ...g, ids: g.ids.slice() }));
+let byChar = new Map(state.map(g => [g.char, g]));
+let selected = "A";
+let currentFileName = null;
+let dirHandle = null;
+let folderFiles = [];
+let loadSeq = 0;
+const FSA = typeof window.showDirectoryPicker === "function" && "indexedDB" in window;
+
+const sameIds = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+const statesEqual = (a, b) => a.length === b.length
+  && a.every(g => {
+    const h = b.find(x => x.char === g.char);
+    return h && sameIds(g.ids, h.ids);
+  });
+
+function persist(bump = true) {
+  if (bump) stateUpdatedAt = Date.now();
+  try {
+    localStorage.setItem(KEY, JSON.stringify({
+      v: 2, updatedAt: stateUpdatedAt,
+      state: state.map(g => ({ char: g.char, ids: g.ids }))
+    }));
+  } catch (e) { /* file:// 下个别浏览器会禁用存储，忽略即可 */ }
+}
+
+function setBaseline(src) {
+  origIds = new Map(src.map(g => [g.char, g.ids.slice()]));
+}
+
+/* ---------- dom ---------- */
+const gridEl = document.getElementById("grid");
+const statsEl = document.getElementById("stats");
+const statusEl = document.getElementById("status");
+const edName = document.getElementById("edName");
+const edMeta = document.getElementById("edMeta");
+const edIds = document.getElementById("edIds");
+const edSvg = document.getElementById("edSvg");
+const origLayer = document.createElementNS("http://www.w3.org/2000/svg", "g");
+origLayer.id = "origLayer";
+edSvg.appendChild(origLayer);
+const origToggle = document.getElementById("origToggle");
+const chipsEl = document.getElementById("chips");
+const sizesEl = document.getElementById("sizes");
+const cellByChar = new Map();
+const folderBtn = document.getElementById("folderBtn");
+const folderNameEl = document.getElementById("folderName");
+const csvSelect = document.getElementById("csvSelect");
+const loadCsvBtn = document.getElementById("loadCsvBtn");
+const currentFileEl = document.getElementById("currentFile");
+
+/* ---------- grid ---------- */
+function thumbSVG(ids) {
+  return `<svg viewBox="0 0 120 120" aria-hidden="true">`
+    + `<g fill="none" stroke="#1b1916" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">`
+    + linesMarkup(ids)
+    + `</g></svg>`;
+}
+
+for (const g of initial) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "cell";
+  btn.dataset.char = g.char;
+  btn.setAttribute("aria-label", `编辑 ${g.char}`);
+  btn.innerHTML = `<span class="dot"></span><span class="thumb"></span><span class="lbl"></span>`;
+  btn.querySelector(".lbl").textContent = g.char;
+  btn.addEventListener("click", () => { selected = g.char; sync(); });
+  gridEl.appendChild(btn);
+  cellByChar.set(g.char, { btn, thumb: btn.querySelector(".thumb") });
+}
+
+/* ---------- editor svg ---------- */
+const segGroups = new Map();
+for (const s of SEGS) {
+  const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+  g.classList.add("seg");
+  g.dataset.id = s.id;
+  g.innerHTML =
+    `<line class="hit" x1="${f2(s.a[0])}" y1="${f2(s.a[1])}" x2="${f2(s.b[0])}" y2="${f2(s.b[1])}"/>`
+    + `<line class="vis" x1="${f2(s.a[0])}" y1="${f2(s.a[1])}" x2="${f2(s.b[0])}" y2="${f2(s.b[1])}"/>`
+    + `<text class="num" x="${f2(s.lp[0])}" y="${f2(s.lp[1])}">${s.id}</text>`;
+  g.addEventListener("click", () => toggleSegment(s.id));
+  edSvg.appendChild(g);
+  segGroups.set(s.id, g);
+}
+
+/* ---------- chips ---------- */
+for (const s of SEGS) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "chip";
+  b.dataset.id = s.id;
+  b.textContent = s.id;
+  b.addEventListener("click", () => toggleSegment(s.id));
+  chipsEl.appendChild(b);
+}
+
+/* ---------- editing ---------- */
+function toggleSegment(id) {
+  const g = byChar.get(selected);
+  if (g.ids.includes(id)) g.ids = g.ids.filter(x => x !== id);
+  else g.ids = g.ids.concat(id).sort((a, b) => a - b);
+  persist();
+  sync();
+}
+
+function sizeSVG(ids, px) {
+  const sw = px <= 12 ? 1.25 : px <= 16 ? 1.45 : px <= 22 ? 1.65 : 1.9;
+  const lines = ids.map(id => lineMarkup(id, ` vector-effect="non-scaling-stroke"`)).join("");
+  return `<svg width="${px}" height="${px}" viewBox="0 0 120 120" aria-hidden="true">`
+    + `<g fill="none" stroke="#1b1916" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">`
+    + lines + `</g></svg>`;
+}
+
+function syncEditor() {
+  const g = byChar.get(selected);
+  if (!g) return;
+  edName.textContent = g.char;
+  const modded = !sameIds(g.ids, origIds.get(g.char));
+  edMeta.textContent = `${CAT[g.cat] || g.cat} · ${g.ids.length} 段${modded ? " · 已修改" : ""}`;
+  edIds.textContent = g.ids.length ? g.ids.join(" ") : "（空字形）";
+
+  for (const [id, grp] of segGroups) {
+    const on = g.ids.includes(id);
+    grp.classList.toggle("on", on);
+    grp.classList.toggle("off", !on);
+  }
+  for (const chip of chipsEl.children) {
+    const on = g.ids.includes(Number(chip.dataset.id));
+    chip.classList.toggle("on", on);
+    chip.setAttribute("aria-pressed", String(on));
+  }
+
+  origLayer.innerHTML = origToggle.checked
+    ? origIds.get(g.char).map(id => lineMarkup(id)).join("")
+    : "";
+
+  sizesEl.innerHTML = SIZE_STEPS.map(px =>
+    `<div class="sizeitem">${sizeSVG(g.ids, px)}<span>${px}</span></div>`
+  ).join("");
+}
+
+const escHtml = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+const STROKE_R = 1.9001;
+const metricsCache = new Map();
+
+function glyphMetrics(ids) {
+  const key = ids.join(",");
+  if (metricsCache.has(key)) return metricsCache.get(key);
+  if (!ids.length) {
+    const m = { x0: 60 - STROKE_R, bboxW: STROKE_R * 2 };
+    metricsCache.set(key, m);
+    return m;
+  }
+  let minX = Infinity, maxX = -Infinity;
+  for (const id of ids) {
+    const seg = SEGS[id - 1];
+    for (const p of [seg.a, seg.b]) {
+      if (p[0] < minX) minX = p[0];
+      if (p[0] > maxX) maxX = p[0];
+    }
+  }
+  const m = { x0: minX - STROKE_R, bboxW: (maxX - minX) + 2 * STROKE_R };
+  metricsCache.set(key, m);
+  return m;
+}
+
+/* ---------- 包里的字距算法：受限方向凸包 + 最近距离 ---------- */
+const HULL_NORMALS = [0, 30, 90, 150, 180, 210, 270, 330].map(deg => {
+  const a = deg * Math.PI / 180;
+  return [Math.cos(a), Math.sin(a)];
+});
+const hullCache = new Map();
+const extentCache = new Map();
+
+function inkExtent(ids) {
+  const key = ids.join(",");
+  if (extentCache.has(key)) return extentCache.get(key);
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const id of ids) {
+    const seg = SEGS[id - 1];
+    if (!seg) continue;
+    for (const p of [seg.a, seg.b]) {
+      if (p[0] < minX) minX = p[0];
+      if (p[0] > maxX) maxX = p[0];
+      if (p[1] < minY) minY = p[1];
+      if (p[1] > maxY) maxY = p[1];
+    }
+  }
+  if (!Number.isFinite(minX)) { minX = CX; maxX = CX; minY = CY; maxY = CY; }
+  const e = { minX, maxX, minY, maxY };
+  extentCache.set(key, e);
+  return e;
+}
+
+// 用字形实际用到的端点做凸包；边只允许 0°/60°/120° 与竖边。
+// 先按 8 个法向做半平面交，得到“受限凸包”（和包里 hullOf 的思路一致）。
+function hullTemplate(ids) {
+  const key = ids.join(",");
+  if (hullCache.has(key)) return hullCache.get(key);
+  const seen = new Set(), pts = [];
+  for (const id of ids) {
+    const seg = SEGS[id - 1];
+    if (!seg) continue;
+    const nodes = id <= 6 ? [seg.a, seg.b] : [seg.a, CENTER];
+    for (const p of nodes) {
+      const x = p[0] - CX, y = p[1] - CY;
+      const k = x.toFixed(4) + "," + y.toFixed(4);
+      if (!seen.has(k)) { seen.add(k); pts.push([x, y]); }
+    }
+  }
+  if (!pts.length) { hullCache.set(key, []); return []; }
+
+  let poly = [[-100, -100], [100, -100], [100, 100], [-100, 100]];
+  for (const [nx, ny] of HULL_NORMALS) {
+    let h = -Infinity;
+    for (const p of pts) h = Math.max(h, p[0] * nx + p[1] * ny);
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], b = poly[(i + 1) % poly.length];
+      const da = a[0] * nx + a[1] * ny - h;
+      const db = b[0] * nx + b[1] * ny - h;
+      if (da <= 1e-9) out.push(a);
+      if ((da < 0 && db > 0) || (da > 0 && db < 0)) {
+        const t = da / (da - db);
+        out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+      }
+    }
+    poly = out;
+  }
+  const clean = [];
+  for (const p of poly) {
+    const q = clean[clean.length - 1];
+    if (!q || Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-6) clean.push(p);
+  }
+  if (clean.length > 1 &&
+      Math.hypot(clean[0][0] - clean[clean.length - 1][0],
+                 clean[0][1] - clean[clean.length - 1][1]) < 1e-6) clean.pop();
+  hullCache.set(key, clean);
+  return clean;
+}
+
+function segCross(p1, p2, p3, p4) {
+  const d = (p2[0] - p1[0]) * (p4[1] - p3[1]) - (p2[1] - p1[1]) * (p4[0] - p3[0]);
+  if (Math.abs(d) < 1e-12) return false;
+  const t = ((p3[0] - p1[0]) * (p4[1] - p3[1]) - (p3[1] - p1[1]) * (p4[0] - p3[0])) / d;
+  const u = ((p3[0] - p1[0]) * (p2[1] - p1[1]) - (p3[1] - p1[1]) * (p2[0] - p1[0])) / d;
+  return t >= 0 && t <= 1 && u >= 0 && u <= 1;
+}
+
+function pointInPoly(p, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i], b = poly[j];
+    if (((a[1] > p[1]) !== (b[1] > p[1])) &&
+        (p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0])) inside = !inside;
+  }
+  return inside;
+}
+
+function hullsOverlap(A, B, shift) {
+  if (A.length < 2 || B.length < 2) return false;
+  const Bs = B.map(p => [p[0] + shift, p[1]]);
+  for (let i = 0; i < A.length; i++) {
+    const a1 = A[i], a2 = A[(i + 1) % A.length];
+    for (let j = 0; j < Bs.length; j++) {
+      if (segCross(a1, a2, Bs[j], Bs[(j + 1) % Bs.length])) return true;
+    }
+  }
+  return pointInPoly(Bs[0], A) || pointInPoly(A[0], Bs);
+}
+
+function segDist(p, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const L2 = dx * dx + dy * dy || 1;
+  let u = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2;
+  u = Math.max(0, Math.min(1, u));
+  return Math.hypot(p[0] - (a[0] + dx * u), p[1] - (a[1] + dy * u));
+}
+
+// 两个凸包之间的最近距离（相交 = 0）；B 沿 x 平移 shift。
+function polyDist(A, B, shift) {
+  if (hullsOverlap(A, B, shift)) return 0;
+  let m = Infinity;
+  for (let i = 0; i < A.length; i++) {
+    const a = A[i], b = A[(i + 1) % A.length];
+    for (const p of B) m = Math.min(m, segDist([p[0] + shift, p[1]], a, b));
+  }
+  for (let i = 0; i < B.length; i++) {
+    const p = [B[i][0] + shift, B[i][1]];
+    const q = [B[(i + 1) % B.length][0] + shift, B[(i + 1) % B.length][1]];
+    for (const a of A) m = Math.min(m, segDist(a, p, q));
+  }
+  return m;
+}
+
+const punctCache = new Map();
+function punctInfo(ch) {
+  if (punctCache.has(ch)) return punctCache.get(ch);
+  const spec = PUNCT_BY_CHAR.get(ch);
+  if (!spec) { punctCache.set(ch, null); return null; }
+  const segs = [];
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const token of spec.split(/\s+/)) {
+    const [id, part] = token.split(".").map(Number);
+    const [a, b] = segEnds(id);
+    if (!a || !b || !Number.isInteger(part)) continue;
+    const p0 = part / 3, p1 = (part + 1) / 3;
+    const s = [a[0] + (b[0] - a[0]) * p0, a[1] + (b[1] - a[1]) * p0];
+    const e = [a[0] + (b[0] - a[0]) * p1, a[1] + (b[1] - a[1]) * p1];
+    segs.push([s, e]);
+    for (const p of [s, e]) {
+      if (p[0] < minX) minX = p[0];
+      if (p[0] > maxX) maxX = p[0];
+      if (p[1] < minY) minY = p[1];
+      if (p[1] > maxY) maxY = p[1];
+    }
+  }
+  const info = segs.length
+    ? { ch, segs, minX, maxX, minY, maxY, advance: PUNCT_ADV[ch] || 280 }
+    : null;
+  punctCache.set(ch, info);
+  return info;
+}
+
+function punctSvgMarkup(info, scale, left, top) {
+  const pad = STROKE_R;
+  const vbW = info.maxX - info.minX + 2 * pad;
+  const vbH = info.maxY - info.minY + 2 * pad;
+  return `<svg width="${f2(vbW * scale)}" height="${f2(vbH * scale)}" `
+    + `viewBox="${f2(info.minX - pad)} ${f2(info.minY - pad)} ${f2(vbW)} ${f2(vbH)}" `
+    + `style="left:${f2(left)}px;top:${f2(top)}px" aria-hidden="true">`
+    + `<g fill="none" stroke="#1b1916" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round">`
+    + info.segs.map(([a, b]) =>
+        `<line x1="${f2(a[0])}" y1="${f2(a[1])}" x2="${f2(b[0])}" y2="${f2(b[1])}"></line>`).join("")
+    + `</g></svg>`;
+}
+
+function tokenizeSpecimen(text) {
+  const out = [];
+  for (const ch of text) {
+    if (ch === " ") {
+      if (out.length && out[out.length - 1].type !== "space") out.push({ type: "space" });
+    } else if (/[A-Za-z0-9]/.test(ch)) {
+      out.push({ type: "glyph", ch });
+    } else {
+      out.push({ type: "punct", ch });
+    }
+  }
+  return out;
+}
+
+// 按包里的算法排一行：前一个字固定，后一个字水平移动，
+// 直到两个受限凸包的最近距离 = d（d = 半格 × 字距滑杆）。
+function layoutSpecimenRow(tokens, S, mode) {
+  const gridMode = mode === "grid";
+  const scale = gridMode ? S / 73.08 : S / 92;
+  const band = gridMode ? S / 2 : (73.08 * scale) / 2;
+  const unitsPx = (73.08 * scale) / 747;
+  const d = band * trackGap;
+  const spaceUpper = 0.52 * S;
+  const spaceLower = 0.46 * S;
+  const items = [];
+  let prev = null;
+  let inkRight = 0;
+
+  for (let ti = 0; ti < tokens.length; ti++) {
+    const t = tokens[ti];
+    if (t.type === "space") {
+      // Word space follows the case of the next word.  Upper-case keeps the
+      // 520-unit space; a lower-case word starts with the tighter 460.
+      let next = null;
+      for (let j = ti + 1; j < tokens.length; j++) {
+        if (tokens[j].type !== "space") { next = tokens[j]; break; }
+      }
+      const lowerNext = next && next.type === "glyph" &&
+        next.ch >= "a" && next.ch <= "z";
+      inkRight += lowerNext ? spaceLower : spaceUpper;
+      prev = null;
+      continue;
+    }
+    if (t.type === "punct") {
+      const info = punctInfo(t.ch);
+      const baseAdvance = info ? info.advance * unitsPx : S * 0.24;
+      const pad = STROKE_R;
+      const w = info ? (info.maxX - info.minX + 2 * pad) * scale : baseAdvance * 0.6;
+      // Keep a real rectangle gap between punctuation and the neighbouring
+      // letter, instead of letting the punctuation start at the letter's ink.
+      const clear = 50 * unitsPx;
+      const advance = Math.max(baseAdvance, w + 2 * clear);
+      const x = inkRight + clear;
+      items.push({ type: "punct", ch: t.ch, x, advance, w, info });
+      inkRight = x + w + clear;
+      prev = null;
+      continue;
+    }
+    const g = byChar.get(t.ch);
+    const ids = g ? g.ids : [];
+    const hull0 = hullTemplate(ids);
+    if (!ids.length || hull0.length < 2) {
+      inkRight += band * 0.6;
+      prev = null;
+      continue;
+    }
+    const ext = inkExtent(ids);
+    const low = gridMode && DESCENDERS.has(t.ch);
+    const yShift = low ? band : 0;
+    // 与包里一致：先把字形最低点对齐基线，再让下降部整体下移一格。
+    const hull = hull0.map(([x, y]) => [
+      x * scale,
+      gridMode ? (y - (ext.maxY - CY)) * scale + yShift : y * scale
+    ]);
+
+    let x;
+    if (!prev) {
+      x = inkRight - (ext.minX - CX) * scale;
+    } else {
+      let lo = inkRight - band * 2.5;
+      let hi = inkRight + band * 5;
+      for (let k = 0; k < 34; k++) {
+        const mid = (lo + hi) / 2;
+        if (polyDist(prev.hullAbs, hull, mid) <= d + 1e-6) lo = mid;
+        else hi = mid;
+      }
+      x = (lo + hi) / 2;
+    }
+
+    const minLeft = x + (ext.minX - CX) * scale;
+    const maxRight = x + (ext.maxX - CX) * scale;
+    items.push({ type: "glyph", ch: t.ch, ids, x, low, minLeft, maxRight });
+    inkRight = maxRight;
+    prev = { hullAbs: hull.map(([hx, hy]) => [hx + x, hy]) };
+  }
+
+  if (!items.length) return { width: 0, markup: "" };
+  const minLeft = Math.min(...items.map(it => it.type === "glyph" ? it.minLeft : it.x));
+  const shift = minLeft < 0 ? -minLeft : 0;
+  if (shift) {
+    for (const it of items) {
+      it.x += shift;
+      if (it.type === "glyph") { it.minLeft += shift; it.maxRight += shift; }
+    }
+  }
+  const maxRight = Math.max(...items.map(it => it.type === "glyph" ? it.maxRight : it.x + it.advance));
+  const width = maxRight + band * 0.2;
+
+  const markup = items.map(it => {
+    if (it.type === "punct") {
+      if (!it.info) {
+        return gridMode
+          ? `<span class="fpunct" style="left:${f2(it.x)}px">${escHtml(it.ch)}</span>`
+          : `<span class="punct" style="left:${f2(it.x)}px">${escHtml(it.ch)}</span>`;
+      }
+      const pad = STROKE_R;
+      const w = it.w;
+      const left = it.x;
+      const top = gridMode
+        ? S + (it.info.minY - pad - 94.64) * scale
+        : (it.info.minY - pad - 6) * scale;
+      return punctSvgMarkup(it.info, scale, left, top);
+    }
+    const m = glyphMetrics(it.ids);
+    const w = m.bboxW * scale;
+    const left = it.x + (m.x0 - CX) * scale;
+    const ext = inkExtent(it.ids);
+    const top = gridMode
+      ? S + (it.low ? band : 0) - (ext.maxY - 23.46) * scale
+      : 0;
+    const vb = gridMode
+      ? `${f2(m.x0)} 23.46 ${f2(m.bboxW)} 73.08`
+      : `${f2(m.x0)} 6 ${f2(m.bboxW)} 92`;
+    return `<svg width="${f2(w)}" height="${f2(S)}" viewBox="${vb}" style="left:${f2(left)}px;top:${f2(top)}px" aria-hidden="true">`
+      + `<g fill="none" stroke="#1b1916" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round">`
+      + it.ids.map(id => lineMarkup(id)).join("") + `</g></svg>`;
+  }).join("");
+
+  return { width, markup };
+}
+
+function fourLineRow(text, S) {
+  const tokens = tokenizeSpecimen(text);
+  const { width, markup } = layoutSpecimenRow(tokens, S, "grid");
+  return `<div class="fline-wrap"><div class="fline"><div class="fcontent" style="width:${f2(width)}px">${markup}</div></div></div>`;
+}
+
+function renderGridSpecimen(host) {
+  const S = specSize;
+  const groups = [
+    { label: SPEC_LINES[0].label, lines: [SPEC_LINES[0].text] },
+    { label: SPEC_LINES[1].label, lines: [SPEC_LINES[1].text] },
+    { label: SPEC_LINES[2].label, lines: [
+      "On 7 May 2026, 3 cats and 8 dogs",
+      "ate 45 fish, 90 bones and 12 mice."
+    ] }
+  ];
+  host.innerHTML = `<div class="four-lines">` + groups.map(g =>
+    `<div class="spec-label">${escHtml(g.label)}</div>`
+    + g.lines.map(line => fourLineRow(line, S)).join("")
+  ).join("") + `</div>`;
+}
+
+function simpleRow(line, size) {
+  const tokens = tokenizeSpecimen(line.text);
+  const { width, markup } = layoutSpecimenRow(tokens, size, "simple");
+  return `<div class="specimen-line"><span class="specimen-tag">${escHtml(line.label)}</span>`
+    + `<div class="specrow-wrap"><div class="specrow" style="width:${f2(width)}px;height:${f2(size)}px">${markup}</div></div></div>`;
+}
+
+function renderSpecimen() {
+  const host = document.getElementById("specimenLines");
+  if (!host) return;
+  host.style.setProperty("--spec-size", specSize + "px");
+  if (gridToggle && gridToggle.checked) {
+    renderGridSpecimen(host);
+  } else {
+    host.innerHTML = SPEC_LINES.map(line => simpleRow(line, specSize)).join("");
+  }
+}
+
+function renderPunctuation() {
+  const host = document.getElementById("punctGrid");
+  if (!host) return;
+  host.innerHTML = PUNCT_DATA.map(([ch, parts]) => {
+    const info = punctInfo(ch);
+    if (!info) return "";
+    const pad = 3;
+    const vbW = info.maxX - info.minX + 2 * pad;
+    const vbH = info.maxY - info.minY + 2 * pad;
+    const fit = Math.min(64 / vbW, 42 / vbH);
+    const w = vbW * fit, h = vbH * fit;
+    const lines = info.segs.map(([a, b]) =>
+      `<line x1="${f2(a[0])}" y1="${f2(a[1])}" x2="${f2(b[0])}" y2="${f2(b[1])}"></line>`).join("");
+    return `<div class="punct-cell" title="${escHtml(parts)}">`
+      + `<div class="pthumb"><svg width="${f2(w)}" height="${f2(h)}" `
+      + `viewBox="${f2(info.minX - pad)} ${f2(info.minY - pad)} ${f2(vbW)} ${f2(vbH)}" aria-hidden="true">`
+      + `<g fill="none" stroke="#1b1916" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round">`
+      + lines + `</g></svg></div>`
+      + `<span class="pchar">${escHtml(ch)}</span>`
+      + `<span class="pparts">${escHtml(parts)}</span></div>`;
+  }).join("");
+}
+
+function refreshStats() {
+  const mods = state.filter(g => !sameIds(g.ids, origIds.get(g.char))).length;
+  const groups = new Map();
+  for (const g of state) {
+    const key = g.ids.slice().sort((a, b) => a - b).join(",");
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(g.char);
+  }
+  const dup = [...groups.values()].filter(a => a.length > 1);
+  statsEl.innerHTML =
+    `<span><b>${state.length}</b> 字形 · <b>18</b> 标点</span>`
+    + `<span>已改 <b>${mods}</b></span>`
+    + (dup.length
+      ? `<span class="warn" title="${dup.map(a => a.join(" = ")).join(" / ")}">⚠ ${dup.length} 组形状重复</span>`
+      : `<span>形状无重复</span>`);
+}
+
+function sync() {
+  for (const g of state) {
+    const c = cellByChar.get(g.char);
+    if (!c) continue;
+    c.thumb.innerHTML = thumbSVG(g.ids);
+    c.btn.classList.toggle("mod", !sameIds(g.ids, origIds.get(g.char)));
+    c.btn.classList.toggle("sel", g.char === selected);
+  }
+  syncEditor();
+  refreshStats();
+  renderSpecimen();
+}
+
+/* ---------- navigation ---------- */
+function move(d) {
+  const i = state.findIndex(g => g.char === selected);
+  selected = state[(i + d + state.length) % state.length].char;
+  sync();
+}
+document.getElementById("prevBtn").addEventListener("click", () => move(-1));
+document.getElementById("nextBtn").addEventListener("click", () => move(1));
+origToggle.addEventListener("change", syncEditor);
+
+const specSizeEl = document.getElementById("specSize");
+const specSizeValEl = document.getElementById("specSizeVal");
+const gridToggle = document.getElementById("gridToggle");
+specSizeEl.addEventListener("input", () => {
+  specSize = Number(specSizeEl.value);
+  specSizeValEl.textContent = specSize;
+  renderSpecimen();
+});
+const trackInputEl = document.getElementById("trackInput");
+const trackValEl = document.getElementById("trackVal");
+trackInputEl.addEventListener("input", () => {
+  trackGap = Number(trackInputEl.value);
+  trackValEl.textContent = trackGap.toFixed(2);
+  renderSpecimen();
+});
+gridToggle.addEventListener("change", renderSpecimen);
+
+document.addEventListener("keydown", e => {
+  if (e.target.closest("input, textarea")) return;
+  if (e.key === "ArrowLeft") { e.preventDefault(); move(-1); }
+  if (e.key === "ArrowRight") { e.preventDefault(); move(1); }
+});
+
+/* ---------- csv ---------- */
+function csvText() {
+  const head = "char,category,edge_ids,edge_count,mask,mask_binary";
+  const rows = state.map(g => {
+    const ids = g.ids.slice().sort((a, b) => a - b);
+    const mask = ids.reduce((m, i) => m + (1 << (i - 1)), 0);
+    const bin = "0b" + mask.toString(2).padStart(12, "0");
+    return [g.char, g.cat, ids.join(" "), ids.length, mask, bin].join(",");
+  });
+  return [head, ...rows].join("\n") + "\n";
+}
+
+function parseCsvState(text) {
+  const lines = text.replace(/^﻿/, "").split(/\r?\n/).filter(l => l.trim());
+  if (lines.length < 2) return null;
+  const m = new Map();
+  for (const line of lines.slice(1)) {
+    const cols = line.split(",");
+    if (!cols[0]) continue;
+    const ids = (cols[2] || "").trim().split(/\s+/).filter(Boolean)
+      .map(Number).filter(i => Number.isInteger(i) && i >= 1 && i <= 12)
+      .sort((a, b) => a - b);
+    m.set(cols[0].trim(), ids);
+  }
+  if (!initial.every(g => m.has(g.char))) return null;
+  return initial.map(g => ({
+    char: g.char, cat: g.cat,
+    ids: [...new Set(m.get(g.char))].sort((a, b) => a - b)
+  }));
+}
+
+function download(filename, text) {
+  const blob = new Blob([text], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function showStatus(msg) {
+  statusEl.textContent = msg;
+  statusEl.classList.add("show");
+  clearTimeout(showStatus.timer);
+  showStatus.timer = setTimeout(() => statusEl.classList.remove("show"), 2800);
+}
+
+/* ---------- data folder ---------- */
+const DB_NAME = "xingzhen-editor";
+const DB_STORE = "kv";
+
+function idbOpen() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(DB_NAME, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(DB_STORE);
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+
+async function idbGet(key) {
+  const db = await idbOpen();
+  return new Promise((res, rej) => {
+    const g = db.transaction(DB_STORE, "readonly").objectStore(DB_STORE).get(key);
+    g.onsuccess = () => res(g.result);
+    g.onerror = () => rej(g.error);
+  });
+}
+
+async function idbSet(key, val) {
+  const db = await idbOpen();
+  return new Promise((res, rej) => {
+    const t = db.transaction(DB_STORE, "readwrite");
+    t.objectStore(DB_STORE).put(val, key);
+    t.oncomplete = () => res();
+    t.onerror = () => rej(t.error);
+  });
+}
+
+async function hasPermission() {
+  if (!dirHandle) return false;
+  try {
+    return (await dirHandle.queryPermission({ mode: "readwrite" })) === "granted";
+  } catch (e) {
+    return false;
+  }
+}
+
+async function ensurePermission() {
+  if (!dirHandle) return false;
+  try {
+    if ((await dirHandle.queryPermission({ mode: "readwrite" })) === "granted") return true;
+    return (await dirHandle.requestPermission({ mode: "readwrite" })) === "granted";
+  } catch (e) {
+    return false;
+  }
+}
+
+function updateCurrentFileLabel() {
+  currentFileEl.textContent = currentFileName ? `当前：${currentFileName}` : "";
+}
+
+function renderFileOptions() {
+  if (!folderFiles.length) {
+    csvSelect.innerHTML = `<option>—</option>`;
+    csvSelect.disabled = true;
+    loadCsvBtn.disabled = true;
+    return;
+  }
+  csvSelect.innerHTML = folderFiles.map((f, i) =>
+    `<option value="${escHtml(f.name)}">${escHtml(f.name)}${i === 0 ? "（最新）" : ""}</option>`
+  ).join("");
+  if (currentFileName && folderFiles.some(f => f.name === currentFileName)) {
+    csvSelect.value = currentFileName;
+  }
+  csvSelect.disabled = false;
+  loadCsvBtn.disabled = false;
+}
+
+async function loadFolderFile(entry) {
+  const token = ++loadSeq;
+  try {
+    const text = await (await entry.handle.getFile()).text();
+    if (token !== loadSeq) return;
+    const next = parseCsvState(text);
+    if (token !== loadSeq) return;
+    if (!next) {
+      showStatus(`载入失败：${entry.name} 不是完整的 62 字形 CSV`);
+      return;
+    }
+    state = next;
+    byChar = new Map(state.map(g => [g.char, g]));
+    setBaseline(state);
+    currentFileName = entry.name;
+    stateUpdatedAt = entry.mtime;
+    if (!state.some(g => g.char === selected)) selected = state[0].char;
+    persist(false);
+    sync();
+    updateCurrentFileLabel();
+    if (csvSelect.value !== entry.name) csvSelect.value = entry.name;
+    showStatus(`已载入 ${entry.name}`);
+  } catch (e) {
+    showStatus("读取失败：" + e.message);
+  }
+}
+
+async function refreshFolder(autoLoad = false) {
+  if (!dirHandle) return;
+  folderNameEl.textContent = dirHandle.name;
+  folderBtn.textContent = "更改文件夹";
+  folderFiles = [];
+  try {
+    for await (const [name, h] of dirHandle.entries()) {
+      if (h.kind === "file" && name.toLowerCase().endsWith(".csv")) {
+        const f = await h.getFile();
+        folderFiles.push({ name, mtime: f.lastModified, handle: h });
+      }
+    }
+  } catch (e) {
+    showStatus("读取文件夹失败：" + e.message);
+    return;
+  }
+  folderFiles.sort((a, b) => b.mtime - a.mtime);
+  renderFileOptions();
+  updateCurrentFileLabel();
+  if (!folderFiles.length) {
+    showStatus("文件夹里没有 CSV");
+    return;
+  }
+  if (autoLoad) {
+    const newest = folderFiles[0];
+    const dirty = state.some(g => !sameIds(g.ids, origIds.get(g.char)));
+    if (!dirty) {
+      await loadFolderFile(newest);
+    } else {
+      let same = false;
+      try {
+        const ns = parseCsvState(await (await newest.handle.getFile()).text());
+        same = !!ns && statesEqual(state, ns);
+      } catch (e) { /* 读不到就按“有改动”处理 */ }
+      if (same) {
+        currentFileName = newest.name;
+        setBaseline(state);
+        stateUpdatedAt = newest.mtime;
+        persist(false);
+        updateCurrentFileLabel();
+        csvSelect.value = newest.name;
+        showStatus(`当前状态与最新文件一致：${newest.name}`);
+      } else {
+        showStatus("浏览器里有未导出的改动，保留当前状态；可在下拉里点「载入」覆盖");
+      }
+    }
+  }
+}
+
+async function pickFolder(autoLoad) {
+  if (!FSA) {
+    showStatus("当前浏览器不支持直接写文件夹");
+    return false;
+  }
+  try {
+    dirHandle = await window.showDirectoryPicker({ mode: "readwrite" });
+    await idbSet("dir", dirHandle);
+    await refreshFolder(autoLoad);
+    return true;
+  } catch (e) {
+    if (e.name !== "AbortError") showStatus("选择文件夹失败：" + e.message);
+    return false;
+  }
+}
+
+async function initFolder() {
+  if (!FSA) {
+    folderBtn.disabled = true;
+    csvSelect.disabled = true;
+    loadCsvBtn.disabled = true;
+    folderNameEl.textContent = "浏览器不支持";
+    showStatus("当前浏览器不支持直接写文件夹，导出会下载到默认目录");
+    return;
+  }
+  try {
+    const stored = await idbGet("dir");
+    if (!stored || dirHandle) return;
+    dirHandle = stored;
+    folderNameEl.textContent = dirHandle.name;
+    folderBtn.textContent = "更改文件夹";
+    if (await hasPermission()) {
+      await refreshFolder(true);
+    } else {
+      csvSelect.innerHTML = `<option>未授权</option>`;
+      csvSelect.disabled = true;
+      loadCsvBtn.disabled = false;
+      showStatus("数据文件夹已记住；点「载入」或「导出」授权");
+    }
+  } catch (e) {
+    /* 没有记住的文件夹，或存储被禁用 */
+  }
+}
+
+folderBtn.addEventListener("click", () => {
+  if (FSA) pickFolder(true);
+});
+loadCsvBtn.addEventListener("click", async () => {
+  if (!FSA) return;
+  if (!dirHandle) {
+    await pickFolder(true);
+    return;
+  }
+  if (!(await ensurePermission())) {
+    showStatus("没有文件夹权限");
+    return;
+  }
+  if (!folderFiles.length) await refreshFolder(false);
+  if (!folderFiles.length) {
+    showStatus("文件夹里没有 CSV");
+    return;
+  }
+  const entry = folderFiles.find(f => f.name === csvSelect.value) || folderFiles[0];
+  await loadFolderFile(entry);
+});
+
+document.getElementById("exportBtn").addEventListener("click", async () => {
+  if (!FSA) {
+    download("hex-font-edited.csv", csvText());
+    showStatus("当前浏览器不支持直接写文件夹，已下载到默认下载目录");
+    return;
+  }
+  if (!dirHandle && !(await pickFolder(false))) return;
+  if (!(await ensurePermission())) {
+    showStatus("没有文件夹写入权限，请点「选择文件夹」重新授权");
+    return;
+  }
+  const target = currentFileName || (folderFiles[0] && folderFiles[0].name) || "hex-font.csv";
+  let exists = false;
+  try { await dirHandle.getFileHandle(target); exists = true; } catch (e) { /* 不存在 */ }
+  if (exists && target !== currentFileName && !confirm(`覆盖 ${dirHandle.name} 里的 ${target}？`)) return;
+  try {
+    const fh = await dirHandle.getFileHandle(target, { create: true });
+    const w = await fh.createWritable();
+    await w.write(csvText());
+    await w.close();
+    currentFileName = target;
+    updateCurrentFileLabel();
+    showStatus(`已写入 ${dirHandle.name}/${target}`);
+    await refreshFolder(false);
+  } catch (e) {
+    showStatus("写入失败：" + e.message);
+  }
+});
+
+document.getElementById("copyBtn").addEventListener("click", async () => {
+  const text = csvText();
+  try {
+    await navigator.clipboard.writeText(text);
+    showStatus("CSV 已复制到剪贴板");
+  } catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); showStatus("CSV 已复制"); }
+    catch (err) { showStatus("复制失败，请用导出"); }
+    ta.remove();
+  }
+});
+
+document.getElementById("resetBtn").addEventListener("click", () => {
+  if (!confirm("恢复为页面内嵌的 12-11 master 形状？当前改动会丢失。")) return;
+  state = initial.map(g => ({ ...g, ids: g.ids.slice() }));
+  byChar = new Map(state.map(g => [g.char, g]));
+  setBaseline(initial);
+  currentFileName = null;
+  persist();
+  sync();
+  updateCurrentFileLabel();
+  showStatus("已恢复内嵌 master 数据");
+});
+
+/* ---------- import ---------- */
+const fileInput = document.getElementById("fileInput");
+document.getElementById("importBtn").addEventListener("click", () => fileInput.click());
+fileInput.addEventListener("change", async () => {
+  const file = fileInput.files && fileInput.files[0];
+  fileInput.value = "";
+  if (!file) return;
+  try {
+    const next = parseCsvState(await file.text());
+    if (!next) { showStatus("导入失败：需要完整的 62 字形 CSV"); return; }
+    state = next;
+    byChar = new Map(state.map(g => [g.char, g]));
+    setBaseline(state);
+    currentFileName = file.name;
+    persist();
+    sync();
+    updateCurrentFileLabel();
+    showStatus("已导入 " + file.name);
+  } catch (e) {
+    showStatus("导入失败：无法读取文件");
+  }
+});
+
+/* ---------- go ---------- */
+renderPunctuation();
+sync();
+initFolder();
+</script>
+</body>
+</html>

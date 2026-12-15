@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+tools/out/
+*.ots.ttf
+dist/
+/asterura-final/
